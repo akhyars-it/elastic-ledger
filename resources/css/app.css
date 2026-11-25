@@ -1,3 +1,77 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Obsidian Fintech design tokens shared by every ledger screen.
+ * Surfaces: canvas #090B0E → card #111419 → recessed #0C0E12.
+ */
+@layer components {
+    .el-card {
+        @apply rounded-2xl border border-white/[0.08] bg-obsidian-surface;
+    }
+
+    .el-recessed {
+        @apply rounded-xl border border-white/[0.09] bg-obsidian-recessed;
+    }
+
+    .el-heading {
+        @apply font-display text-[15px] font-semibold tracking-tight text-zinc-50;
+    }
+
+    .el-subtle {
+        @apply text-xs text-zinc-500;
+    }
+
+    .el-label {
+        @apply block text-xs font-medium text-zinc-400;
+    }
+
+    .el-input {
+        @apply mt-1.5 block h-10 w-full rounded-xl border border-white/[0.09] bg-obsidian-recessed px-3 text-sm text-zinc-100 tabular-nums placeholder:text-zinc-600 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .el-btn {
+        @apply inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .el-btn-primary {
+        @apply el-btn bg-zinc-100 font-semibold text-zinc-950 hover:bg-white;
+    }
+
+    .el-btn-secondary {
+        @apply el-btn border border-white/[0.12] bg-white/[0.05] font-medium text-zinc-100 hover:bg-white/[0.10];
+    }
+
+    .el-btn-danger {
+        @apply el-btn border border-rose-500/25 bg-rose-500/[0.06] font-medium text-rose-400 hover:bg-rose-500/15;
+    }
+
+    .el-btn-ghost {
+        @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-zinc-500 transition hover:bg-white/[0.06] hover:text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40;
+    }
+
+    .el-btn-ghost-danger {
+        @apply el-btn-ghost hover:bg-rose-500/10 hover:text-rose-400;
+    }
+
+    .el-pill {
+        @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums;
+    }
+
+    .el-pill-neutral {
+        @apply el-pill bg-white/[0.06] text-zinc-300 ring-1 ring-inset ring-white/[0.08];
+    }
+
+    .el-pill-positive {
+        @apply el-pill bg-emerald-500/10 text-emerald-400 ring-1 ring-inset ring-emerald-500/20;
+    }
+
+    .el-pill-warning {
+        @apply el-pill bg-amber-500/10 text-amber-300 ring-1 ring-inset ring-amber-500/25;
+    }
+
+    .el-pill-danger {
+        @apply el-pill bg-rose-500/10 text-rose-400 ring-1 ring-inset ring-rose-500/25;
+    }
+}
