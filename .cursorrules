@@ -1,0 +1,11 @@
+# Elastic Ledger - System Architecture & Engineering Rules
+1. Tech Stack & Strict Typing:
+   - Backend: PHP 8.3+, Laravel 13. Always place `declare(strict_types=1);` at the top of every PHP file.
+   - Frontend: Vue 3 (`<script setup lang="ts">`), Inertia.js, TypeScript, Tailwind CSS.
+   - Database: SQLite (default local).
+2. Core Financial Invariants:
+   - NO FLOATS FOR MONEY: All monetary columns, model attributes, service parameters, and API payloads MUST be integers representing cents/sen (`_cents`).
+   - ATOMIC TRANSACTIONS: Wrap all multi-table financial writes (`SalaryAllocationService`, `ShockAbsorberService`, `ExpenseService`) inside `DB::transaction()`.
+   - BASELINE VS EFFECTIVE BUDGETS: `category_budgets` must always maintain `base_allocated_cents` (immutable calculation from rule percentages) and `adjusted_allocated_cents` (live ceiling after shock absorptions, rollovers, or spreads).
+   - FUTURE MONTH SPREADS: Never insert dummy future rows into `salary_incomes`. Any deficit spread or rollover into future months (`YYYY-MM`) must be written to the `pending_budget_adjustments` table and automatically applied when `SalaryAllocationService` initializes that future month.
+   - DEFICIT TRIGGER LOGIC: A category is only in an active, unresolved deficit if `actual_spent_cents > adjusted_allocated_cents`.
