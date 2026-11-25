@@ -21,6 +21,7 @@ class SalaryAllocationService
 {
     public function __construct(
         private RecurringExpenseService $recurringExpenseService = new RecurringExpenseService(new ExpenseService),
+        private LoanService $loanService = new LoanService(new ExpenseService),
     ) {}
 
     public function calculatePaydayDate(string $monthYear, int $paydayDay = 26, string $weekendRule = 'SAT_BEFORE_SUN_AFTER'): string
@@ -108,6 +109,7 @@ class SalaryAllocationService
             $this->writeBudgets($salaryIncome, $targets, $existingBudgets);
 
             $this->recurringExpenseService->syncForSalaryIncome($salaryIncome);
+            $this->loanService->syncForSalaryIncome($salaryIncome);
 
             return $salaryIncome->load('categoryBudgets');
         });

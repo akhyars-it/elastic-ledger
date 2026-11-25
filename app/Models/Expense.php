@@ -15,6 +15,9 @@ class Expense extends Model
     protected $fillable = [
         'category_budget_id',
         'recurring_expense_id',
+        'loan_id',
+        'loan_installment_number',
+        'is_loan_extra_payment',
         'amount_cents',
         'description',
         'expense_date',
@@ -29,7 +32,10 @@ class Expense extends Model
         return [
             'amount_cents' => 'integer',
             'recurring_expense_id' => 'integer',
-            'expense_date' => 'date',
+            'loan_id' => 'integer',
+            'loan_installment_number' => 'integer',
+            'is_loan_extra_payment' => 'boolean',
+            'expense_date' => 'date:Y-m-d',
             'is_shock' => 'boolean',
         ];
     }
@@ -48,5 +54,13 @@ class Expense extends Model
     public function recurringExpense(): BelongsTo
     {
         return $this->belongsTo(RecurringExpense::class);
+    }
+
+    /**
+     * @return BelongsTo<Loan, $this>
+     */
+    public function loan(): BelongsTo
+    {
+        return $this->belongsTo(Loan::class);
     }
 }

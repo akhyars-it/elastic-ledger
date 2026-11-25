@@ -25,6 +25,9 @@ export interface Expense {
     id: number;
     category_budget_id: number;
     recurring_expense_id: number | null;
+    loan_id: number | null;
+    loan_installment_number: number | null;
+    is_loan_extra_payment: boolean;
     amount_cents: number;
     description: string;
     expense_date: string;
@@ -126,6 +129,55 @@ export interface DashboardProps {
     recurringExpenses: RecurringExpense[];
     salarySetting: SalarySetting | null;
     computedPaydayDate: string;
+    loans: Loan[];
+    unmatchedLoanWarnings: string[];
+}
+
+export type LoanCalculationMode = 'monthly_amount' | 'flat_rate' | 'reducing_balance';
+
+export interface LoanExtraPayment {
+    id: number;
+    loan_id: number;
+    expense_id: number | null;
+    payment_month_year: string;
+    payment_date: string;
+    amount_cents: number;
+    notes: string | null;
+    created_at?: string | null;
+    updated_at?: string | null;
+}
+
+/** A loan as the dashboard receives it: stored fields plus its schedule summarised for the selected month. */
+export interface Loan {
+    id: number;
+    name: string;
+    category_name: string;
+    principal_cents: number;
+    calculation_mode: LoanCalculationMode;
+    interest_rate_bps: number | null;
+    monthly_payment_cents: number;
+    final_payment_cents: number;
+    total_payable_cents: number;
+    term_months: number;
+    start_month_year: string;
+    day_of_month: number;
+    is_active: boolean;
+    notes: string | null;
+    extra_payments: LoanExtraPayment[];
+    projected_end_month_year: string | null;
+    original_end_month_year: string;
+    months_saved: number;
+    interest_saved_cents: number;
+    remaining_balance_cents: number;
+    installments_completed: number;
+    projected_total_installments: number;
+    total_extra_paid_cents: number;
+    is_completed: boolean;
+    month_scheduled_cents: number;
+    month_installment_number: number | null;
+    max_extra_payment_cents: number;
+    created_at?: string | null;
+    updated_at?: string | null;
 }
 
 export function formatRM(cents: number): string {

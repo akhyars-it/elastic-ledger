@@ -398,6 +398,10 @@ function statusLabel(budget: CategoryBudget): string {
                                     <LedgerIcon name="repeat" :size="11" />
                                     Auto
                                 </span>
+                                <span v-if="expense.is_loan_extra_payment" class="el-pill-positive">Loan extra</span>
+                                <span v-else-if="expense.loan_installment_number !== null" class="el-pill-neutral">
+                                    Loan · {{ expense.loan_installment_number }}
+                                </span>
                                 <span v-if="expense.is_shock" class="el-pill-danger">Shock</span>
                             </p>
                             <p class="mt-0.5 text-xs text-zinc-500 tabular-nums">{{ expense.category_name }} · {{ formatDayMonth(expense.expense_date) }}</p>
