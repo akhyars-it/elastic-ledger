@@ -29,7 +29,7 @@ class Expense extends Model
         return [
             'amount_cents' => 'integer',
             'recurring_expense_id' => 'integer',
-            'expense_date' => 'date',
+            'expense_date' => 'date:Y-m-d',
             'is_shock' => 'boolean',
         ];
     }

@@ -29,6 +29,37 @@ class LedgerValidationAndErrorHandlingTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('selectedMonth', '2026-06'));
     }
 
+    public function test_dates_reach_the_dashboard_as_the_calendar_day_they_were_entered(): void
+    {
+        $this->activateBalancedRule();
+        $this->postSalary('2026-01', 100000);
+        $salary = SalaryIncome::query()->firstOrFail();
+
+        $this->post(route('expenses.store'), [
+            'category_budget_id' => CategoryBudget::query()->where('category_name', 'Wants')->value('id'),
+            'amount_cents' => 1000,
+            'description' => 'Coffee',
+            'expense_date' => '2026-01-05',
+        ])->assertSessionHas('success');
+
+        $this->post(route('additional-incomes.store'), [
+            'salary_income_id' => $salary->id,
+            'amount_cents' => 5000,
+            'description' => 'Bonus',
+            'received_date' => '2026-01-26',
+        ])->assertSessionHas('success');
+
+        $this->get(route('dashboard', ['month' => '2026-01']))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('currentSalary.payday_date', '2026-01-26')
+                ->where('currentSalary.additional_incomes.0.received_date', '2026-01-26')
+                ->where('currentSalary.category_budgets', fn ($budgets): bool => collect($budgets)
+                    ->flatMap(fn (array $budget): array => $budget['expenses'])
+                    ->pluck('expense_date')
+                    ->all() === ['2026-01-05'])
+            );
+    }
+
     public function test_expense_dated_outside_its_ledger_month_is_rejected(): void
     {
         $this->activateBalancedRule();
