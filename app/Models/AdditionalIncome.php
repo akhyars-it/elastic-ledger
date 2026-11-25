@@ -26,7 +26,7 @@ class AdditionalIncome extends Model
     {
         return [
             'amount_cents' => 'integer',
-            'received_date' => 'date',
+            'received_date' => 'date:Y-m-d',
         ];
     }
 

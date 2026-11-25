@@ -30,7 +30,7 @@ class SalaryIncome extends Model
             'net_amount_cents' => 'integer',
             'base_salary_cents' => 'integer',
             'additional_income_cents' => 'integer',
-            'payday_date' => 'date',
+            'payday_date' => 'date:Y-m-d',
         ];
     }
 
