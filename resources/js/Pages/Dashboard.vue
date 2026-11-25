@@ -194,6 +194,8 @@ onMounted(() => {
                 :allocation-rules="allocationRules"
                 :active-rule="activeRule"
                 :recurring-expenses="recurringExpenses"
+                :loans="loans"
+                :unmatched-loan-warnings="unmatchedLoanWarnings"
             />
 
             <OverviewTab

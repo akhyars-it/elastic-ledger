@@ -6,6 +6,8 @@ use App\Http\Controllers\AdditionalIncomeController;
 use App\Http\Controllers\AllocationRuleController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\LoanController;
+use App\Http\Controllers\LoanExtraPaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RecurringExpenseController;
 use App\Http\Controllers\SalaryIncomeController;
@@ -32,6 +34,13 @@ Route::patch('/recurring-expenses/{recurringExpense}', [RecurringExpenseControll
 Route::patch('/recurring-expenses/{recurringExpense}/toggle', [RecurringExpenseController::class, 'toggle'])->name('recurring-expenses.toggle');
 Route::delete('/recurring-expenses/{recurringExpense}', [RecurringExpenseController::class, 'destroy'])->name('recurring-expenses.destroy');
 Route::post('/recurring-expenses/sync', [RecurringExpenseController::class, 'sync'])->name('recurring-expenses.sync');
+Route::post('/loans', [LoanController::class, 'store'])->name('loans.store');
+Route::post('/loans/sync', [LoanController::class, 'sync'])->name('loans.sync');
+Route::put('/loans/{loan}', [LoanController::class, 'update'])->name('loans.update');
+Route::patch('/loans/{loan}/toggle', [LoanController::class, 'toggle'])->name('loans.toggle');
+Route::delete('/loans/{loan}', [LoanController::class, 'destroy'])->name('loans.destroy');
+Route::post('/loans/{loan}/extra-payments', [LoanExtraPaymentController::class, 'store'])->name('loan-extra-payments.store');
+Route::delete('/loan-extra-payments/{extraPayment}', [LoanExtraPaymentController::class, 'destroy'])->name('loan-extra-payments.destroy');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

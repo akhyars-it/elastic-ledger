@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LedgerIcon from '@/Components/Ledger/LedgerIcon.vue';
+import LoansSection from '@/Components/Ledger/LoansSection.vue';
 import {
     categoryAccent,
     categoryNamesByPriority,
@@ -8,6 +9,7 @@ import {
     rmToCents,
     type AllocationRule,
     type AllocationRuleEntry,
+    type Loan,
     type RecurringExpense,
     type SalaryIncome,
 } from '@/types/ledger';
@@ -20,6 +22,8 @@ const props = defineProps<{
     allocationRules: AllocationRule[];
     activeRule: AllocationRule | null;
     recurringExpenses: RecurringExpense[];
+    loans: Loan[];
+    unmatchedLoanWarnings: string[];
 }>();
 
 const recurringAmountRm = ref('');
@@ -390,5 +394,13 @@ function syncRecurring(): void {
                 </div>
             </div>
         </section>
+
+        <LoansSection
+            :loans="loans"
+            :active-categories="activeCategories"
+            :selected-month="selectedMonth"
+            :current-salary="currentSalary"
+            :unmatched-loan-warnings="unmatchedLoanWarnings"
+        />
     </div>
 </template>

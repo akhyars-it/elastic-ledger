@@ -6,14 +6,17 @@ namespace App\Http\Controllers;
 
 use App\Models\AllocationRule;
 use App\Models\CategoryBudget;
+use App\Models\Loan;
 use App\Models\PendingBudgetAdjustment;
 use App\Models\RecurringExpense;
 use App\Models\SalaryIncome;
 use App\Models\SalarySetting;
+use App\Services\LoanService;
 use App\Services\SalaryAllocationService;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,7 +30,7 @@ class DashboardController extends Controller
         return redirect()->route('dashboard', $request->query());
     }
 
-    public function index(Request $request, SalaryAllocationService $salaryAllocationService): Response
+    public function index(Request $request, SalaryAllocationService $salaryAllocationService, LoanService $loanService): Response
     {
         $month = $request->query('month', now()->format('Y-m'));
         $selectedMonth = is_string($month) && preg_match('/^\d{4}-\d{2}$/', $month) === 1
@@ -57,7 +60,13 @@ class DashboardController extends Controller
             ->sortBy('month_year')
             ->values();
 
+        $loans = Loan::query()->with('extraPayments')->orderBy('id')->get();
+        $activeCategoryNames = AllocationRule::activeCategoryNames();
+        $monthCategoryNames = $currentSalary?->categoryBudgets->pluck('category_name')->all();
+
         return Inertia::render('Dashboard', [
+            'loans' => $loans->map(fn (Loan $loan): array => $loanService->presentForMonth($loan, $selectedMonth))->values(),
+            'unmatchedLoanWarnings' => $this->unmatchedLoanWarnings($loans, $activeCategoryNames, $monthCategoryNames),
             'selectedMonth' => $selectedMonth,
             'currentSalary' => $currentSalary,
             'allocationRules' => AllocationRule::query()->orderBy('id')->get(),
@@ -78,5 +87,25 @@ class DashboardController extends Controller
                 $salarySetting?->weekend_rule ?? 'SAT_BEFORE_SUN_AFTER',
             ),
         ]);
+    }
+
+    /**
+     * Active loans whose category is missing from the active rule or from this month's budgets,
+     * so their installments cannot be logged.
+     *
+     * @param  Collection<int, Loan>  $loans
+     * @param  list<string>  $activeCategoryNames
+     * @param  list<string>|null  $monthCategoryNames
+     * @return list<string>
+     */
+    private function unmatchedLoanWarnings(Collection $loans, array $activeCategoryNames, ?array $monthCategoryNames): array
+    {
+        return $loans
+            ->filter(fn (Loan $loan): bool => $loan->is_active
+                && (! in_array($loan->category_name, $activeCategoryNames, true)
+                    || ($monthCategoryNames !== null && ! in_array($loan->category_name, $monthCategoryNames, true))))
+            ->map(fn (Loan $loan): string => "{$loan->name} deducts from [{$loan->category_name}], which this month's ledger does not have. Edit the loan to pick an active category.")
+            ->values()
+            ->all();
     }
 }
