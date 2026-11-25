@@ -6,6 +6,7 @@ use App\Http\Controllers\AdditionalIncomeController;
 use App\Http\Controllers\AllocationRuleController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\LedgerBackupController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\LoanExtraPaymentController;
 use App\Http\Controllers\ProfileController;
@@ -41,6 +42,8 @@ Route::patch('/loans/{loan}/toggle', [LoanController::class, 'toggle'])->name('l
 Route::delete('/loans/{loan}', [LoanController::class, 'destroy'])->name('loans.destroy');
 Route::post('/loans/{loan}/extra-payments', [LoanExtraPaymentController::class, 'store'])->name('loan-extra-payments.store');
 Route::delete('/loan-extra-payments/{extraPayment}', [LoanExtraPaymentController::class, 'destroy'])->name('loan-extra-payments.destroy');
+Route::get('/backup/export', [LedgerBackupController::class, 'export'])->name('backup.export');
+Route::post('/backup/import', [LedgerBackupController::class, 'import'])->name('backup.import');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

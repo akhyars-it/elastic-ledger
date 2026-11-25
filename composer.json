@@ -10,6 +10,8 @@
         "inertiajs/inertia-laravel": "^2.0",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
+        "nativephp/mobile": "^4.8",
+        "nativephp/mobile-ui": "^0.10.0",
         "tightenco/ziggy": "^2.0"
     },
     "require-dev": {

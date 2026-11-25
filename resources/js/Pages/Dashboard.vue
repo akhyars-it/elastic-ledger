@@ -105,7 +105,7 @@ onMounted(() => {
     <div class="min-h-screen bg-obsidian-canvas font-sans text-zinc-300">
         <Head title="Elastic Ledger" />
 
-        <header class="sticky top-0 z-30 border-b border-white/[0.07] bg-obsidian-canvas/85 backdrop-blur-md">
+        <header class="sticky top-0 z-30 border-b border-white/[0.07] bg-obsidian-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
             <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
                 <div class="flex items-center gap-3">
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 ring-1 ring-inset ring-emerald-500/20">
@@ -138,7 +138,7 @@ onMounted(() => {
             </div>
         </header>
 
-        <main class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+        <main class="mx-auto flex max-w-7xl flex-col gap-6 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 sm:pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pt-8">
             <div
                 v-if="page.props.flash.success"
                 class="flex items-center gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-2.5 text-sm text-emerald-300"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LedgerBackupCard from '@/Components/Ledger/LedgerBackupCard.vue';
 import LedgerIcon from '@/Components/Ledger/LedgerIcon.vue';
 import LoansSection from '@/Components/Ledger/LoansSection.vue';
 import {
@@ -402,5 +403,7 @@ function syncRecurring(): void {
             :current-salary="currentSalary"
             :unmatched-loan-warnings="unmatchedLoanWarnings"
         />
+
+        <LedgerBackupCard />
     </div>
 </template>

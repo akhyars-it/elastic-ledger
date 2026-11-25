@@ -27,3 +27,10 @@ Homestead.yaml
 Thumbs.db
 /.claude/launch.json
 /.claude/settings.local.json
+
+# NativePHP Mobile: generated native projects, device hot files and signing keys
+/nativephp
+/public/android-hot
+/public/ios-hot
+*.keystore
+*.jks
