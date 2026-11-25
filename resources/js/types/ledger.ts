@@ -246,3 +246,58 @@ export function lastDayOfMonth(monthYear: string): string {
 
     return `${monthYear}-${String(day).padStart(2, '0')}`;
 }
+
+/** "2026-11" → "November 2026". */
+export function formatMonthLabel(monthYear: string): string {
+    const [year, month] = monthYear.split('-').map(Number);
+
+    return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** "2026-11" → "Nov 2026". */
+export function formatMonthShort(monthYear: string): string {
+    const [year, month] = monthYear.split('-').map(Number);
+
+    return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** "2026-11-05" → "5 Nov". */
+export function formatDayMonth(date: string): string {
+    const [year, month, day] = date.slice(0, 10).split('-').map(Number);
+
+    return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+export interface CategoryAccent {
+    bar: string;
+    dot: string;
+    text: string;
+}
+
+/** Calm per-category accents, assigned by rule priority so a category keeps its colour. */
+const CATEGORY_ACCENTS: CategoryAccent[] = [
+    { bar: 'bg-sky-400', dot: 'bg-sky-400', text: 'text-sky-300' },
+    { bar: 'bg-emerald-400', dot: 'bg-emerald-400', text: 'text-emerald-300' },
+    { bar: 'bg-indigo-400', dot: 'bg-indigo-400', text: 'text-indigo-300' },
+    { bar: 'bg-violet-400', dot: 'bg-violet-400', text: 'text-violet-300' },
+    { bar: 'bg-teal-400', dot: 'bg-teal-400', text: 'text-teal-300' },
+    { bar: 'bg-cyan-400', dot: 'bg-cyan-400', text: 'text-cyan-300' },
+];
+
+const NEUTRAL_ACCENT: CategoryAccent = { bar: 'bg-zinc-500', dot: 'bg-zinc-500', text: 'text-zinc-400' };
+
+export function categoryAccent(index: number): CategoryAccent {
+    return index < 0 ? NEUTRAL_ACCENT : CATEGORY_ACCENTS[index % CATEGORY_ACCENTS.length];
+}
+
+/** Share of the ceiling already spent, as a whole percentage (can exceed 100). */
+export function utilizationPercent(budget: CategoryBudget): number {
+    if (budget.adjusted_allocated_cents <= 0) {
+        return budget.actual_spent_cents > 0 ? 100 : 0;
+    }
+
+    return Math.round((budget.actual_spent_cents / budget.adjusted_allocated_cents) * 100);
+}
+
+/** Utilization at or above this is flagged "Near cap". */
+export const NEAR_CAP_PERCENT = 85;

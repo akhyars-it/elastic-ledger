@@ -8,12 +8,21 @@ export default {
         './storage/framework/views/*.php',
         './resources/views/**/*.blade.php',
         './resources/js/**/*.vue',
+        './resources/js/**/*.ts',
     ],
 
     theme: {
         extend: {
+            colors: {
+                obsidian: {
+                    canvas: '#090B0E',
+                    surface: '#111419',
+                    recessed: '#0C0E12',
+                },
+            },
             fontFamily: {
-                sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+                sans: ['Inter', ...defaultTheme.fontFamily.sans],
+                display: ['"Plus Jakarta Sans"', 'Inter', ...defaultTheme.fontFamily.sans],
             },
         },
     },

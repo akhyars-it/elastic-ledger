@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import AnalyticsTab from '@/Components/Ledger/AnalyticsTab.vue';
+import LedgerIcon from '@/Components/Ledger/LedgerIcon.vue';
+import MonthSwitcher from '@/Components/Ledger/MonthSwitcher.vue';
 import OverviewTab from '@/Components/Ledger/OverviewTab.vue';
 import RecurringRulesTab from '@/Components/Ledger/RecurringRulesTab.vue';
 import SalaryTab from '@/Components/Ledger/SalaryTab.vue';
 import ShockResolutionModal from '@/Components/Ledger/ShockResolutionModal.vue';
-import { type CategoryBudget, type DashboardProps } from '@/types/ledger';
+import { formatMonthLabel, type CategoryBudget, type DashboardProps } from '@/types/ledger';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref, watch } from 'vue';
 
@@ -53,6 +55,8 @@ const budgets = computed(() => {
     );
 });
 
+const allocatedMonths = computed(() => props.historicalSalaries.map((salary) => salary.month_year));
+
 const shockBudgets = computed(() => budgets.value.filter((budget) => budget.unabsorbed_deficit_cents > 0));
 
 const validationErrors = computed(() =>
@@ -98,86 +102,80 @@ onMounted(() => {
 </script>
 
 <template>
-    <div class="min-h-screen bg-slate-950 text-slate-100">
+    <div class="min-h-screen bg-obsidian-canvas font-sans text-zinc-300">
         <Head title="Elastic Ledger" />
 
-        <header class="border-b border-slate-800 bg-slate-900/80">
-            <div class="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-5 lg:flex-row lg:items-end lg:justify-between">
-                <div>
-                    <p class="text-xs font-semibold tracking-[0.25em] text-emerald-300">ELASTIC LEDGER // Shock Buffer Engine</p>
-                    <h1 class="mt-1 text-2xl font-semibold text-white">{{ selectedMonth }}</h1>
-                </div>
-
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <label class="text-xs tracking-wide text-slate-400 uppercase">
-                        Month
-                        <input
-                            :value="selectedMonth"
-                            type="month"
-                            class="mt-1 block rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                            @change="switchMonth(($event.target as HTMLInputElement).value)"
-                        />
-                    </label>
-                    <div class="flex flex-wrap gap-2">
-                        <button
-                            v-for="salary in historicalSalaries"
-                            :key="salary.id"
-                            type="button"
-                            class="rounded-full border px-3 py-1 text-xs"
-                            :class="
-                                salary.month_year === selectedMonth
-                                    ? 'border-emerald-400 bg-emerald-400/10 text-emerald-200'
-                                    : 'border-slate-700 text-slate-300 hover:border-slate-500'
-                            "
-                            @click="switchMonth(salary.month_year)"
-                        >
-                            {{ salary.month_year }}
-                        </button>
+        <header class="sticky top-0 z-30 border-b border-white/[0.07] bg-obsidian-canvas/85 backdrop-blur-md">
+            <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
+                <div class="flex items-center gap-3">
+                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 ring-1 ring-inset ring-emerald-500/20">
+                        <LedgerIcon name="ledger" :size="18" />
+                    </span>
+                    <div class="leading-tight">
+                        <p class="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">Elastic Ledger</p>
+                        <h1 class="font-display text-lg font-semibold tracking-tight text-zinc-50 tabular-nums">{{ formatMonthLabel(selectedMonth) }}</h1>
                     </div>
                 </div>
+
+                <nav
+                    class="order-last flex w-full gap-1 overflow-x-auto rounded-xl border border-white/[0.07] bg-obsidian-surface p-1 xl:order-none xl:w-auto"
+                    aria-label="Dashboard sections"
+                >
+                    <button
+                        v-for="tab in tabs"
+                        :key="tab.id"
+                        type="button"
+                        class="h-8 whitespace-nowrap rounded-lg px-3.5 text-sm transition"
+                        :class="activeTab === tab.id ? 'bg-white/[0.09] font-semibold text-zinc-50' : 'font-medium text-zinc-400 hover:text-zinc-200'"
+                        :aria-current="activeTab === tab.id ? 'page' : undefined"
+                        @click="selectTab(tab.id)"
+                    >
+                        {{ tab.label }}
+                    </button>
+                </nav>
+
+                <MonthSwitcher :selected-month="selectedMonth" :allocated-months="allocatedMonths" @select="switchMonth" />
             </div>
         </header>
 
-        <nav class="sticky top-0 z-20 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
-            <div class="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-3">
-                <button
-                    v-for="tab in tabs"
-                    :key="tab.id"
-                    type="button"
-                    class="rounded-full border px-4 py-2 text-sm font-semibold whitespace-nowrap"
-                    :class="
-                        activeTab === tab.id
-                            ? 'border-emerald-400 bg-emerald-400/10 text-emerald-100'
-                            : 'border-slate-700 text-slate-300'
-                    "
-                    @click="selectTab(tab.id)"
-                >
-                    {{ tab.label }}
-                </button>
-            </div>
-        </nav>
-
-        <main class="mx-auto max-w-7xl space-y-6 px-4 py-6">
-            <div v-if="page.props.flash.success" class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+        <main class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+            <div
+                v-if="page.props.flash.success"
+                class="flex items-center gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-2.5 text-sm text-emerald-300"
+                role="status"
+            >
+                <LedgerIcon name="check" :size="15" />
                 {{ page.props.flash.success }}
             </div>
-            <div v-if="page.props.flash.error" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+            <div
+                v-if="page.props.flash.error"
+                class="flex items-center gap-2.5 rounded-xl border border-rose-500/20 bg-rose-500/[0.06] px-4 py-2.5 text-sm text-rose-300"
+                role="alert"
+            >
+                <LedgerIcon name="alert" :size="15" />
                 {{ page.props.flash.error }}
             </div>
-            <div v-if="validationErrors.length > 0" class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-                <p v-for="error in validationErrors" :key="error">{{ error }}</p>
+            <div
+                v-if="validationErrors.length > 0"
+                class="flex gap-2.5 rounded-xl border border-rose-500/20 bg-rose-500/[0.06] px-4 py-2.5 text-sm text-rose-300"
+                role="alert"
+            >
+                <LedgerIcon name="alert" :size="15" class="mt-0.5" />
+                <div class="grid gap-0.5">
+                    <p v-for="error in validationErrors" :key="error">{{ error }}</p>
+                </div>
             </div>
 
             <div
                 v-if="shockBudgets.length > 0"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500 bg-rose-500/10 px-4 py-3"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/25 bg-rose-500/[0.06] px-4 py-3"
             >
-                <p class="text-sm font-semibold text-rose-100">
-                    Unresolved shock in {{ shockBudgets.map((budget) => budget.category_name).join(', ') }}.
+                <p class="flex items-center gap-2.5 text-sm text-rose-200">
+                    <LedgerIcon name="alert" :size="15" class="text-rose-400" />
+                    Unresolved shock in
+                    <span class="font-semibold">{{ shockBudgets.map((budget) => budget.category_name).join(', ') }}</span>
                 </p>
-                <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-sm font-semibold text-white" @click="openShock(shockBudgets[0])">
-                    Resolve shock
-                </button>
+                <button type="button" class="el-btn-danger h-9" @click="openShock(shockBudgets[0])">Resolve shock</button>
             </div>
 
             <SalaryTab
