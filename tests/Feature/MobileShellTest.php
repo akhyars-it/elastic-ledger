@@ -30,6 +30,7 @@ class MobileShellTest extends TestCase
         $this->assertSame(26, (int) config('nativephp.android.min_sdk'));
         $this->assertSame(36, (int) config('nativephp.android.compile_sdk'));
         $this->assertSame(36, (int) config('nativephp.android.target_sdk'));
-        $this->assertSame('com.akhyar.elasticledger', config('nativephp.app_id'));
+        // The ID itself comes from NATIVEPHP_APP_ID and may differ per machine; it must be a valid Android application ID.
+        $this->assertMatchesRegularExpression('/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/', config('nativephp.app_id'));
     }
 }

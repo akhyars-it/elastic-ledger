@@ -15,11 +15,20 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
+use Native\Mobile\System;
 use Tests\TestCase;
 
 class LedgerBackupTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function tearDown(): void
+    {
+        System::rememberPlatform(null);
+
+        parent::tearDown();
+    }
 
     public function test_export_wipe_and_import_restores_every_ledger_table_exactly(): void
     {
@@ -64,6 +73,98 @@ class LedgerBackupTest extends TestCase
 
         $this->assertSame($before, $this->snapshot());
         $this->assertCount(1, Storage::disk('local')->files('backups'));
+    }
+
+    public function test_pasted_backup_json_restores_the_ledger(): void
+    {
+        Storage::fake('local');
+        $this->buildLedgerTouchingEveryTable();
+        $before = $this->snapshot();
+        $json = json_encode(app(LedgerBackupService::class)->export(), JSON_THROW_ON_ERROR);
+
+        Expense::query()->delete();
+
+        $this->from(route('dashboard'))
+            ->post(route('backup.import'), ['backup_json' => $json])
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    public function test_backup_file_is_accepted_whatever_type_the_android_picker_reports(): void
+    {
+        Storage::fake('local');
+        $this->buildLedgerTouchingEveryTable();
+        $before = $this->snapshot();
+        $json = json_encode(app(LedgerBackupService::class)->export(), JSON_THROW_ON_ERROR);
+
+        Expense::query()->delete();
+
+        $this->from(route('dashboard'))
+            ->post(route('backup.import'), ['backup' => UploadedFile::fake()->createWithContent('document', $json)->mimeType('application/octet-stream')])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    public function test_import_without_a_file_or_pasted_json_is_rejected(): void
+    {
+        $this->from(route('dashboard'))
+            ->post(route('backup.import'), ['backup_json' => ''])
+            ->assertSessionHasErrors(['backup' => 'Choose a backup file or paste the backup JSON.']);
+    }
+
+    public function test_pasted_text_that_is_not_json_is_rejected_without_touching_the_ledger(): void
+    {
+        Storage::fake('local');
+        $this->buildLedgerTouchingEveryTable();
+        $before = $this->snapshot();
+
+        $this->from(route('dashboard'))
+            ->post(route('backup.import'), ['backup_json' => '{"schema_version": 1, "expenses": ['])
+            ->assertSessionHasErrors(['backup' => 'The pasted text is not valid JSON.']);
+
+        $this->assertSame($before, $this->snapshot());
+        $this->assertCount(0, Storage::disk('local')->files('backups'));
+    }
+
+    public function test_android_app_saves_the_backup_to_the_phone_downloads_folder(): void
+    {
+        Storage::fake('android_downloads');
+        System::rememberPlatform('android');
+        $this->buildLedgerTouchingEveryTable();
+
+        $this->from(route('dashboard'))
+            ->post(route('backup.save-to-device'))
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas('success');
+
+        $files = Storage::disk('android_downloads')->files();
+        $this->assertCount(1, $files);
+        $this->assertMatchesRegularExpression('/^elastic-ledger-backup-\d{4}-\d{2}-\d{2}-\d{6}\.json$/', $files[0]);
+        $this->assertSame(
+            app(LedgerBackupService::class)->export()['expenses'],
+            json_decode(Storage::disk('android_downloads')->get($files[0]), true, 512, JSON_THROW_ON_ERROR)['expenses'],
+        );
+    }
+
+    public function test_save_to_device_is_not_available_in_a_normal_browser(): void
+    {
+        Storage::fake('android_downloads');
+
+        $this->post(route('backup.save-to-device'))->assertNotFound();
+        $this->assertCount(0, Storage::disk('android_downloads')->files());
+    }
+
+    public function test_dashboard_tells_the_page_whether_it_runs_inside_the_android_app(): void
+    {
+        $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('nativePlatform', null));
+
+        System::rememberPlatform('android');
+
+        $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page->where('nativePlatform', 'android'));
     }
 
     public function test_malformed_json_is_rejected_without_touching_the_ledger(): void

@@ -38,6 +38,15 @@ return [
             'report' => false,
         ],
 
+        // The phone's shared Downloads folder. Only used inside the Android app,
+        // where WebView downloads are not handled, to save JSON ledger backups.
+        'android_downloads' => [
+            'driver' => 'local',
+            'root' => env('ANDROID_DOWNLOADS_PATH', '/storage/emulated/0/Download'),
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

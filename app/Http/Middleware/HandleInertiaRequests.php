@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Native\Mobile\Facades\System;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -36,6 +37,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            // 'android' / 'ios' inside the NativePHP app, null in a normal browser.
+            'nativePlatform' => fn (): ?string => System::platform(),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

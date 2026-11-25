@@ -10,7 +10,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use JsonException;
+use Native\Mobile\Facades\System;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class LedgerBackupController extends Controller
 {
@@ -29,16 +31,41 @@ class LedgerBackupController extends Controller
         );
     }
 
+    /**
+     * Inside the Android app the WebView ignores file downloads, so the backup is
+     * written straight into the phone's shared Downloads folder instead.
+     */
+    public function saveToDevice(LedgerBackupService $backupService): RedirectResponse
+    {
+        abort_unless(System::isAndroid(), 404);
+
+        $fileName = 'elastic-ledger-backup-'.now()->format('Y-m-d-His').'.json';
+
+        try {
+            Storage::disk('android_downloads')->put($fileName, json_encode($backupService->export(), self::JSON_FLAGS));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return back()->withErrors([
+                'export' => 'The backup could not be saved to Downloads on this phone. Use "Copy backup JSON" instead.',
+            ]);
+        }
+
+        return back()->with('success', "Backup saved to your phone's Downloads folder as {$fileName}.");
+    }
+
     public function import(ImportLedgerBackupRequest $request, LedgerBackupService $backupService): RedirectResponse
     {
         try {
-            $payload = json_decode((string) $request->file('backup')?->get(), true, 512, JSON_THROW_ON_ERROR);
+            $payload = json_decode($request->backupContents(), true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            return back()->withErrors(['backup' => 'That file is not valid JSON.']);
+            return back()->withErrors([
+                'backup' => $request->hasFile('backup') ? 'That file is not valid JSON.' : 'The pasted text is not valid JSON.',
+            ]);
         }
 
         if (! is_array($payload)) {
-            return back()->withErrors(['backup' => 'This file is not an Elastic Ledger backup.']);
+            return back()->withErrors(['backup' => 'This is not an Elastic Ledger backup.']);
         }
 
         // Keep a copy of the ledger being replaced, in case the wrong file was restored.

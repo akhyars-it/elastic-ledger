@@ -7,6 +7,12 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
+/**
+ * A backup arrives either as an uploaded file or as pasted JSON text. The file's
+ * extension and MIME type are not checked: Android pickers often report JSON as
+ * application/octet-stream or drop the extension, and the contents are parsed and
+ * validated strictly anyway.
+ */
 class ImportLedgerBackupRequest extends FormRequest
 {
     public function authorize(): bool
@@ -20,7 +26,8 @@ class ImportLedgerBackupRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'backup' => ['required', 'file', 'extensions:json', 'mimetypes:application/json,text/plain', 'max:20480'],
+            'backup' => ['required_without:backup_json', 'nullable', 'file', 'max:20480'],
+            'backup_json' => ['required_without:backup', 'nullable', 'string', 'max:20971520'],
         ];
     }
 
@@ -30,8 +37,24 @@ class ImportLedgerBackupRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'backup.extensions' => 'Choose an Elastic Ledger .json backup file.',
-            'backup.mimetypes' => 'Choose an Elastic Ledger .json backup file.',
+            'backup.required_without' => 'Choose a backup file or paste the backup JSON.',
+            'backup_json.required_without' => 'Choose a backup file or paste the backup JSON.',
+            'backup.max' => 'That backup is larger than 20 MB.',
+            'backup_json.max' => 'That backup is larger than 20 MB.',
         ];
+    }
+
+    /**
+     * The raw backup text, from the uploaded file or the pasted JSON.
+     */
+    public function backupContents(): string
+    {
+        $file = $this->file('backup');
+
+        if ($file !== null) {
+            return (string) $file->get();
+        }
+
+        return (string) $this->input('backup_json', '');
     }
 }

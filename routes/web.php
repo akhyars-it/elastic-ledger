@@ -44,6 +44,7 @@ Route::post('/loans/{loan}/extra-payments', [LoanExtraPaymentController::class, 
 Route::delete('/loan-extra-payments/{extraPayment}', [LoanExtraPaymentController::class, 'destroy'])->name('loan-extra-payments.destroy');
 Route::get('/backup/export', [LedgerBackupController::class, 'export'])->name('backup.export');
 Route::post('/backup/import', [LedgerBackupController::class, 'import'])->name('backup.import');
+Route::post('/backup/save-to-device', [LedgerBackupController::class, 'saveToDevice'])->name('backup.save-to-device');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

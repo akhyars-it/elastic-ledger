@@ -11,6 +11,8 @@ export type PageProps<
     auth: {
         user: User;
     };
+    /** 'android' / 'ios' inside the NativePHP app, null in a normal browser. */
+    nativePlatform: 'android' | 'ios' | null;
     flash: {
         success: string | null;
         error: string | null;

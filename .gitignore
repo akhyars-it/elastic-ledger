@@ -34,3 +34,6 @@ Thumbs.db
 /public/ios-hot
 *.keystore
 *.jks
+
+# Credential files (keystores, private keys, etc.)
+/credentials/
