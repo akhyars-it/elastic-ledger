@@ -1,5 +1,16 @@
 <script setup lang="ts">
-import { categoryNamesByPriority, centsToRm, formatRM, rmToCents, type AllocationRule, type RecurringExpense, type SalaryIncome } from '@/types/ledger';
+import LedgerIcon from '@/Components/Ledger/LedgerIcon.vue';
+import {
+    categoryAccent,
+    categoryNamesByPriority,
+    centsToRm,
+    formatRM,
+    rmToCents,
+    type AllocationRule,
+    type AllocationRuleEntry,
+    type RecurringExpense,
+    type SalaryIncome,
+} from '@/types/ledger';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
@@ -83,6 +94,10 @@ function isActiveCategory(categoryName: string): boolean {
     return activeCategories.value.includes(categoryName);
 }
 
+function sortedEntries(rule: AllocationRule): AllocationRuleEntry[] {
+    return [...rule.rules_json].sort((left, right) => left.priority - right.priority);
+}
+
 function groupSubtotal(items: RecurringExpense[]): number {
     return items.filter((item) => item.is_active).reduce((sum, item) => sum + item.amount_cents, 0);
 }
@@ -150,238 +165,228 @@ function syncRecurring(): void {
 
 <template>
     <div class="space-y-6">
-        <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-            <h2 class="text-sm font-semibold tracking-wide text-slate-300 uppercase">Allocation rules</h2>
-            <p class="mt-1 text-xs text-slate-500">
-                Switching a rule recalculates this month and keeps logged expenses. Categories that leave the rule are removed when empty, or kept as
-                retired when they hold expenses.
-            </p>
-            <div class="mt-4 flex flex-wrap gap-3">
+        <section class="el-card p-5 sm:p-6">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="el-heading">Allocation rules</h2>
+                    <p class="el-subtle mt-1 max-w-2xl">
+                        Switching a rule recalculates this month and keeps logged expenses. Categories that leave the rule are removed when empty, or kept
+                        as retired when they hold expenses.
+                    </p>
+                </div>
+            </div>
+            <div class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
                 <button
                     v-for="rule in allocationRules"
                     :key="rule.id"
                     type="button"
-                    class="rounded-2xl border px-3 py-2 text-left"
-                    :class="rule.is_active ? 'border-emerald-400 bg-emerald-400/10' : 'border-slate-700 bg-slate-950'"
+                    class="group rounded-xl border p-4 text-left transition disabled:cursor-default"
+                    :class="
+                        rule.is_active
+                            ? 'border-emerald-500/30 bg-emerald-500/[0.05]'
+                            : 'border-white/[0.08] bg-obsidian-recessed hover:border-white/[0.16] hover:bg-white/[0.02]'
+                    "
                     :disabled="rule.is_active || ruleForm.processing"
                     @click="activateRule(rule.id)"
                 >
-                    <span class="block text-sm font-medium text-white">{{ rule.name }}</span>
-                    <span class="mt-2 flex flex-wrap gap-1">
+                    <span class="flex items-center justify-between gap-2">
+                        <span class="font-display text-sm font-semibold tracking-tight text-zinc-100">{{ rule.name }}</span>
+                        <span v-if="rule.is_active" class="el-pill-positive">
+                            <LedgerIcon name="check" :size="11" />
+                            Active
+                        </span>
+                        <span v-else class="text-xs font-medium text-zinc-600 transition group-hover:text-zinc-300">Activate</span>
+                    </span>
+                    <span class="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full">
                         <span
-                            v-for="entry in [...rule.rules_json].sort((left, right) => left.priority - right.priority)"
+                            v-for="(entry, index) in sortedEntries(rule)"
                             :key="`${rule.id}-${entry.category_name}`"
-                            class="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-300"
+                            class="h-full basis-0"
+                            :class="categoryAccent(index).bar"
+                            :style="{ flexGrow: entry.percentage }"
+                        />
+                    </span>
+                    <span class="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+                        <span
+                            v-for="(entry, index) in sortedEntries(rule)"
+                            :key="`${rule.id}-${entry.category_name}-label`"
+                            class="flex items-center gap-1.5 text-xs text-zinc-400 tabular-nums"
                         >
-                            {{ entry.category_name }} {{ entry.percentage }}%
+                            <span class="h-1.5 w-1.5 rounded-full" :class="categoryAccent(index).dot" />
+                            {{ entry.category_name }} <span class="text-zinc-500">{{ entry.percentage }}%</span>
                         </span>
                     </span>
                 </button>
             </div>
         </section>
 
-        <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-            <div class="flex flex-wrap items-start justify-between gap-3">
+        <section class="el-card">
+            <div class="flex flex-wrap items-start justify-between gap-3 p-5 sm:p-6">
                 <div>
-                    <h2 class="text-sm font-semibold tracking-wide text-slate-300 uppercase">
-                        Recurring Fixed Needs & Monthly Commitments
-                    </h2>
-                    <p class="mt-1 text-xs text-slate-500">Saved once, then logged automatically on each allocated month.</p>
+                    <h2 class="el-heading">Monthly commitments</h2>
+                    <p class="el-subtle mt-1">Saved once, then logged automatically on each allocated month.</p>
                 </div>
-                <span class="rounded-full border border-slate-600 px-3 py-1 text-[11px] font-semibold tracking-wide text-slate-200">
-                    Active commitment {{ formatRM(activeRecurringCommitmentCents) }}
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="el-pill-neutral h-7 px-3 text-xs">Active commitment {{ formatRM(activeRecurringCommitmentCents) }}</span>
+                    <button v-if="currentSalary" type="button" class="el-btn-secondary h-9" @click="syncRecurring">
+                        <LedgerIcon name="refresh" :size="14" />
+                        Sync missing bills
+                    </button>
+                </div>
             </div>
 
-            <p v-if="activeCategories.length === 0" class="mt-4 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
-                Activate an allocation rule before adding recurring commitments.
-            </p>
-
-            <form class="mt-4 grid gap-3 lg:grid-cols-5" @submit.prevent="submitRecurring">
-                <label class="text-xs tracking-wide text-slate-400 uppercase">
-                    Category
-                    <select
-                        v-model="recurringForm.category_name"
-                        required
-                        :disabled="activeCategories.length === 0"
-                        class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                    >
-                        <option v-for="categoryName in activeCategories" :key="categoryName" :value="categoryName">
-                            {{ categoryName }}
-                        </option>
-                    </select>
-                </label>
-                <label class="text-xs tracking-wide text-slate-400 uppercase">
-                    Description
-                    <input
-                        v-model="recurringForm.description"
-                        type="text"
-                        maxlength="255"
-                        required
-                        placeholder="House Rent"
-                        class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                    />
-                </label>
-                <label class="text-xs tracking-wide text-slate-400 uppercase">
-                    Amount (RM)
-                    <input
-                        v-model="recurringAmountRm"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                    />
-                </label>
-                <label class="text-xs tracking-wide text-slate-400 uppercase">
-                    Billing day
-                    <input
-                        v-model.number="recurringForm.day_of_month"
-                        type="number"
-                        min="1"
-                        max="28"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                    />
-                </label>
-                <button
-                    type="submit"
-                    class="self-end rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
-                    :disabled="recurringForm.processing || activeCategories.length === 0"
+            <div class="border-y border-white/[0.06] bg-obsidian-recessed/60 px-5 py-5 sm:px-6">
+                <p
+                    v-if="activeCategories.length === 0"
+                    class="mb-4 flex gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-3 py-2 text-sm text-amber-300"
                 >
-                    Add & Auto-Apply
-                </button>
-            </form>
-            <p v-if="recurringForm.errors.amount_cents" class="mt-2 text-sm text-rose-300">{{ recurringForm.errors.amount_cents }}</p>
-            <p v-if="recurringForm.errors.description" class="mt-2 text-sm text-rose-300">{{ recurringForm.errors.description }}</p>
-            <p v-if="recurringForm.errors.day_of_month" class="mt-2 text-sm text-rose-300">{{ recurringForm.errors.day_of_month }}</p>
-            <p v-if="recurringForm.errors.category_name" class="mt-2 text-sm text-rose-300">{{ recurringForm.errors.category_name }}</p>
+                    <LedgerIcon name="alert" :size="15" class="mt-0.5" />
+                    Activate an allocation rule before adding recurring commitments.
+                </p>
 
-            <p
-                v-if="legacyCategories.length > 0"
-                class="mt-4 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-200"
-            >
-                ⚠ {{ legacyCategories.join(', ') }} {{ legacyCategories.length === 1 ? 'is' : 'are' }} not in the active rule. Templates in
-                {{ legacyCategories.length === 1 ? 'that category' : 'those categories' }} are not logged until you edit them into an active category.
-            </p>
-
-            <div class="mt-5 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <h3 class="text-xs font-semibold tracking-wide text-slate-400 uppercase">Saved templates</h3>
-                    <p v-if="currentSalary" class="mt-1 max-w-xl text-xs text-slate-500">
-                        Checks if any active recurring templates are missing from this month's ledger and adds them without duplicating existing entries.
-                        Templates you deleted from this month stay dismissed.
-                    </p>
+                <form class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.6fr_1fr_0.7fr_auto]" @submit.prevent="submitRecurring">
+                    <label class="el-label">
+                        Category
+                        <select v-model="recurringForm.category_name" required :disabled="activeCategories.length === 0" class="el-input">
+                            <option v-for="categoryName in activeCategories" :key="categoryName" :value="categoryName">
+                                {{ categoryName }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="el-label">
+                        Description
+                        <input v-model="recurringForm.description" type="text" maxlength="255" required placeholder="House rent" class="el-input" />
+                    </label>
+                    <label class="el-label">
+                        Amount
+                        <span class="relative block">
+                            <span class="pointer-events-none absolute inset-y-0 left-3 top-1.5 flex items-center text-sm text-zinc-500">RM</span>
+                            <input v-model="recurringAmountRm" type="number" min="0.01" step="0.01" required placeholder="0.00" class="el-input pl-11" />
+                        </span>
+                    </label>
+                    <label class="el-label">
+                        Billing day
+                        <input v-model.number="recurringForm.day_of_month" type="number" min="1" max="28" required class="el-input" />
+                    </label>
+                    <button type="submit" class="el-btn-primary" :disabled="recurringForm.processing || activeCategories.length === 0">
+                        <LedgerIcon name="plus" :size="15" />
+                        Add &amp; auto-apply
+                    </button>
+                </form>
+                <div class="mt-2 grid gap-1 text-sm text-rose-400">
+                    <p v-if="recurringForm.errors.amount_cents">{{ recurringForm.errors.amount_cents }}</p>
+                    <p v-if="recurringForm.errors.description">{{ recurringForm.errors.description }}</p>
+                    <p v-if="recurringForm.errors.day_of_month">{{ recurringForm.errors.day_of_month }}</p>
+                    <p v-if="recurringForm.errors.category_name">{{ recurringForm.errors.category_name }}</p>
                 </div>
-                <button
-                    v-if="currentSalary"
-                    type="button"
-                    class="rounded-lg border border-slate-600 px-3 py-2 text-xs font-semibold text-slate-100"
-                    @click="syncRecurring"
-                >
-                    Sync Missing Recurring Bills
-                </button>
             </div>
 
-            <p v-if="recurringExpenses.length === 0" class="mt-3 text-sm text-slate-500">No recurring commitments yet.</p>
-            <div v-else class="mt-3 grid gap-4">
-                <div v-for="[categoryName, items] in recurringGroups" :key="categoryName">
-                    <div class="flex items-center justify-between gap-3">
-                        <p
-                            class="text-xs font-semibold tracking-wide uppercase"
-                            :class="isActiveCategory(categoryName) ? 'text-emerald-300' : 'text-amber-300'"
-                        >
-                            {{ categoryName }}
-                            <span v-if="!isActiveCategory(categoryName)" class="ml-1 normal-case">⚠ not in active rule</span>
-                        </p>
-                        <p class="text-xs text-slate-400">Active subtotal {{ formatRM(groupSubtotal(items)) }}</p>
-                    </div>
-                    <ul class="mt-2 grid gap-2">
-                        <li v-for="item in items" :key="item.id" class="rounded-xl border border-slate-800 px-3 py-2 text-sm">
-                            <form v-if="editingRecurringId === item.id" class="grid gap-3 md:grid-cols-5" @submit.prevent="submitEditRecurring">
-                                <select
-                                    v-model="editRecurringForm.category_name"
-                                    required
-                                    class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            <div class="p-5 sm:p-6">
+                <p
+                    v-if="legacyCategories.length > 0"
+                    class="mb-5 flex gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-3 py-2 text-sm text-amber-300"
+                >
+                    <LedgerIcon name="alert" :size="15" class="mt-0.5" />
+                    <span>
+                        {{ legacyCategories.join(', ') }} {{ legacyCategories.length === 1 ? 'is' : 'are' }} not in the active rule. Templates in
+                        {{ legacyCategories.length === 1 ? 'that category' : 'those categories' }} are not logged until you edit them into an active
+                        category.
+                    </span>
+                </p>
+
+                <p v-if="currentSalary" class="el-subtle mb-4">
+                    Sync adds active templates missing from this month without duplicating entries. Templates you deleted from this month stay dismissed.
+                </p>
+
+                <p v-if="recurringExpenses.length === 0" class="py-6 text-center text-sm text-zinc-500">No recurring commitments yet.</p>
+                <div v-else class="grid gap-6">
+                    <div v-for="[categoryName, items] in recurringGroups" :key="categoryName">
+                        <div class="flex items-center justify-between gap-3 pb-2">
+                            <p class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider">
+                                <span
+                                    class="h-1.5 w-1.5 rounded-full"
+                                    :class="categoryAccent(isActiveCategory(categoryName) ? activeCategories.indexOf(categoryName) : -1).dot"
+                                />
+                                <span :class="isActiveCategory(categoryName) ? 'text-zinc-300' : 'text-amber-300'">{{ categoryName }}</span>
+                                <span v-if="!isActiveCategory(categoryName)" class="el-pill-warning normal-case tracking-normal">Not in active rule</span>
+                            </p>
+                            <p class="text-xs text-zinc-500 tabular-nums">
+                                Active subtotal <span class="font-semibold text-zinc-200">{{ formatRM(groupSubtotal(items)) }}</span>
+                            </p>
+                        </div>
+                        <ul class="divide-y divide-white/[0.05] rounded-xl border border-white/[0.07]">
+                            <li v-for="item in items" :key="item.id" class="px-4 py-3">
+                                <form
+                                    v-if="editingRecurringId === item.id"
+                                    class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.6fr_1fr_0.7fr_auto]"
+                                    @submit.prevent="submitEditRecurring"
                                 >
-                                    <option value="" disabled>Choose a category</option>
-                                    <option v-for="categoryOption in activeCategories" :key="categoryOption" :value="categoryOption">
-                                        {{ categoryOption }}
-                                    </option>
-                                </select>
-                                <input
-                                    v-model="editRecurringForm.description"
-                                    type="text"
-                                    maxlength="255"
-                                    required
-                                    class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                                />
-                                <input
-                                    v-model="editRecurringAmountRm"
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    required
-                                    class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                                />
-                                <input
-                                    v-model.number="editRecurringForm.day_of_month"
-                                    type="number"
-                                    min="1"
-                                    max="28"
-                                    required
-                                    class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                                />
-                                <span class="flex items-center gap-2">
-                                    <button
-                                        type="submit"
-                                        class="rounded-md bg-emerald-400 px-2 py-1 text-xs font-semibold text-slate-950"
-                                        :disabled="editRecurringForm.processing"
-                                    >
-                                        Save
-                                    </button>
-                                    <button type="button" class="rounded-md border border-slate-600 px-2 py-1 text-xs text-slate-200" @click="cancelEditRecurring">
-                                        Cancel
-                                    </button>
-                                </span>
-                                <p v-if="editRecurringForm.errors.category_name" class="text-sm text-rose-300 md:col-span-5">
-                                    {{ editRecurringForm.errors.category_name }}
-                                </p>
-                            </form>
-                            <div v-else class="flex flex-wrap items-center justify-between gap-3">
-                                <span>
-                                    <span class="block text-white">{{ item.description }}</span>
-                                    <span class="text-xs text-slate-500">
-                                        {{ formatRM(item.amount_cents) }} · Day {{ item.day_of_month }} of month
+                                    <label class="el-label">
+                                        Category
+                                        <select v-model="editRecurringForm.category_name" required class="el-input">
+                                            <option value="" disabled>Choose a category</option>
+                                            <option v-for="categoryOption in activeCategories" :key="categoryOption" :value="categoryOption">
+                                                {{ categoryOption }}
+                                            </option>
+                                        </select>
+                                    </label>
+                                    <label class="el-label">
+                                        Description
+                                        <input v-model="editRecurringForm.description" type="text" maxlength="255" required class="el-input" />
+                                    </label>
+                                    <label class="el-label">
+                                        Amount (RM)
+                                        <input v-model="editRecurringAmountRm" type="number" min="0.01" step="0.01" required class="el-input" />
+                                    </label>
+                                    <label class="el-label">
+                                        Billing day
+                                        <input v-model.number="editRecurringForm.day_of_month" type="number" min="1" max="28" required class="el-input" />
+                                    </label>
+                                    <span class="flex items-center gap-2">
+                                        <button type="submit" class="el-btn-primary" :disabled="editRecurringForm.processing">Save</button>
+                                        <button type="button" class="el-btn-secondary" @click="cancelEditRecurring">Cancel</button>
                                     </span>
-                                </span>
-                                <span class="flex items-center gap-2">
-                                    <button
-                                        type="button"
-                                        class="rounded-md border border-slate-600 px-2 py-1 text-xs font-semibold text-slate-200"
-                                        @click="startEditRecurring(item)"
-                                    >
-                                        Edit
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="rounded-md border px-2 py-1 text-xs font-semibold"
-                                        :class="item.is_active ? 'border-emerald-500/40 text-emerald-200' : 'border-slate-600 text-slate-400'"
-                                        @click="toggleRecurring(item.id)"
-                                    >
-                                        {{ item.is_active ? 'Active' : 'Paused' }}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="rounded-md border border-rose-500/40 px-2 py-1 text-xs font-semibold text-rose-300"
-                                        @click="deleteRecurring(item.id)"
-                                    >
-                                        Delete
-                                    </button>
-                                </span>
-                            </div>
-                        </li>
-                    </ul>
+                                    <p v-if="editRecurringForm.errors.category_name" class="text-sm text-rose-400 sm:col-span-2 lg:col-span-5">
+                                        {{ editRecurringForm.errors.category_name }}
+                                    </p>
+                                </form>
+                                <div v-else class="flex flex-wrap items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-medium" :class="item.is_active ? 'text-zinc-100' : 'text-zinc-500'">
+                                            {{ item.description }}
+                                        </p>
+                                        <p class="mt-0.5 text-xs text-zinc-500 tabular-nums">Billed on day {{ item.day_of_month }}</p>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-sm font-semibold tabular-nums" :class="item.is_active ? 'text-zinc-100' : 'text-zinc-500'">
+                                            {{ formatRM(item.amount_cents) }}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            :class="item.is_active ? 'el-pill-positive hover:bg-emerald-500/20' : 'el-pill-neutral text-zinc-500 hover:text-zinc-300'"
+                                            :title="item.is_active ? 'Pause this commitment' : 'Resume this commitment'"
+                                            @click="toggleRecurring(item.id)"
+                                        >
+                                            {{ item.is_active ? 'Active' : 'Paused' }}
+                                        </button>
+                                        <button type="button" class="el-btn-ghost" @click="startEditRecurring(item)">
+                                            <LedgerIcon name="pencil" :size="13" />
+                                            Edit
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="el-btn-ghost-danger w-8 px-0"
+                                            :aria-label="`Delete ${item.description}`"
+                                            title="Delete commitment"
+                                            @click="deleteRecurring(item.id)"
+                                        >
+                                            <LedgerIcon name="trash" :size="14" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </section>

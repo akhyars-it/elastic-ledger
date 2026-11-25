@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { centsToRm, displayDate, formatRM, ordinal, rmToCents, type SalaryIncome, type SalarySetting } from '@/types/ledger';
+import LedgerIcon from '@/Components/Ledger/LedgerIcon.vue';
+import { centsToRm, formatDayMonth, formatMonthLabel, formatRM, ordinal, rmToCents, type SalaryIncome, type SalarySetting } from '@/types/ledger';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
@@ -38,7 +39,7 @@ const additionalForm = useForm({
 const weekendRuleLabel = computed(() => {
     const day = settingForm.payday_day || 26;
 
-    return `Day ${day} — "If Saturday -> ${ordinal(day - 1)}, If Sunday -> ${ordinal(day + 1)}"`;
+    return `Day ${day} · Saturday → ${ordinal(day - 1)}, Sunday → ${ordinal(day + 1)}`;
 });
 
 /**
@@ -122,12 +123,12 @@ function deleteMonth(): void {
     const impact = deletionImpact.value;
 
     if (impact.shockLogCount > 0) {
-        lines.push('', `⚠ ${impact.shockLogCount} shock resolution(s) will be deleted.`);
+        lines.push('', `• ${impact.shockLogCount} shock resolution(s) will be deleted.`);
     }
 
     if (impact.adjustmentCount > 0) {
         lines.push(
-            `⚠ ${impact.adjustmentCount} scheduled future payback(s) will be cancelled (${impact.months.join(', ')}). Already allocated months get their ceilings back.`,
+            `• ${impact.adjustmentCount} scheduled future payback(s) will be cancelled (${impact.months.join(', ')}). Already allocated months get their ceilings back.`,
         );
     }
 
@@ -141,212 +142,179 @@ function deleteMonth(): void {
 
 <template>
     <div class="space-y-6">
-        <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+        <section v-if="currentSalary" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="el-card p-5">
+                <p class="text-sm font-medium text-zinc-400">Base salary</p>
+                <p class="mt-2 font-display text-2xl font-bold tracking-tight text-zinc-50 tabular-nums">{{ formatRM(currentSalary.base_salary_cents) }}</p>
+            </div>
+            <div class="el-card p-5">
+                <p class="text-sm font-medium text-zinc-400">Additional income</p>
+                <p class="mt-2 font-display text-2xl font-bold tracking-tight text-zinc-50 tabular-nums">
+                    <span class="text-zinc-500">+</span> {{ formatRM(currentSalary.additional_income_cents) }}
+                </p>
+            </div>
+            <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.05] p-5">
+                <p class="text-sm font-medium text-emerald-300/80">Total distributable net</p>
+                <p class="mt-2 font-display text-2xl font-bold tracking-tight text-emerald-300 tabular-nums">{{ formatRM(currentSalary.net_amount_cents) }}</p>
+            </div>
+        </section>
+
+        <section class="el-card p-5 sm:p-6">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h2 class="text-sm font-semibold tracking-wide text-slate-300 uppercase">Salary allocator</h2>
-                    <p class="mt-1 text-xs text-slate-500">Base salary is in ringgit. Extra income is added before the split. The ledger stores sen.</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="el-heading">Monthly salary</h2>
+                        <span v-if="currentSalary === null" class="el-pill-neutral">Unallocated</span>
+                        <span v-else class="el-pill-positive">Active · {{ activeRuleName ?? 'active rule' }}</span>
+                    </div>
+                    <p class="el-subtle mt-1">
+                        Base salary for {{ formatMonthLabel(selectedMonth) }}, in ringgit. Extra income is added before the split; the ledger stores sen.
+                    </p>
                 </div>
-                <span
-                    v-if="currentSalary === null"
-                    class="rounded-full border border-slate-600 px-3 py-1 text-[11px] font-semibold tracking-wide text-slate-300"
-                >
-                    UNALLOCATED MONTH
-                </span>
-                <span
-                    v-else
-                    class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-emerald-200"
-                >
-                    ACTIVE LEDGER • Allocated using {{ activeRuleName ?? 'the active rule' }}
-                </span>
+                <button v-if="currentSalary" type="button" class="el-btn-danger h-9" @click="deleteMonth">
+                    <LedgerIcon name="trash" :size="14" />
+                    Reset / Delete month
+                </button>
             </div>
-            <form class="mt-4 grid gap-3 md:grid-cols-[1fr_2fr_auto]" @submit.prevent="submitSalary">
-                <label class="text-xs tracking-wide text-slate-400 uppercase">
-                    Base salary (RM)
-                    <input
-                        v-model="salaryAmountRm"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                    />
+
+            <form class="mt-5 grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_2fr_auto]" @submit.prevent="submitSalary">
+                <label class="el-label">
+                    Base salary
+                    <span class="relative block">
+                        <span class="pointer-events-none absolute inset-y-0 left-3 top-1.5 flex items-center text-sm text-zinc-500">RM</span>
+                        <input v-model="salaryAmountRm" type="number" min="0.01" step="0.01" required placeholder="0.00" class="el-input pl-11" />
+                    </span>
                 </label>
-                <label class="text-xs tracking-wide text-slate-400 uppercase">
+                <label class="el-label">
                     Notes
-                    <input
-                        v-model="salaryForm.notes"
-                        type="text"
-                        maxlength="500"
-                        class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                    />
+                    <input v-model="salaryForm.notes" type="text" maxlength="500" placeholder="Optional" class="el-input" />
                 </label>
-                <div class="flex flex-wrap items-end gap-2 self-end">
-                    <button
-                        type="submit"
-                        class="rounded-lg bg-emerald-400 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
-                        :disabled="salaryForm.processing"
-                    >
-                        {{ currentSalary ? 'Save & Recalculate Split' : 'Allocate Monthly Salary' }}
-                    </button>
-                    <button
-                        v-if="currentSalary"
-                        type="button"
-                        class="rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white"
-                        @click="deleteMonth"
-                    >
-                        Reset / Delete Month
-                    </button>
-                </div>
-            </form>
-            <p v-if="salaryForm.errors.net_amount_cents" class="mt-2 text-sm text-rose-300">
-                {{ salaryForm.errors.net_amount_cents }}
-            </p>
-            <p v-if="salaryForm.errors.month_year" class="mt-2 text-sm text-rose-300">{{ salaryForm.errors.month_year }}</p>
-            <p v-if="currentSalary && deletionImpact.adjustmentCount > 0" class="mt-2 text-xs text-amber-200">
-                This month scheduled {{ deletionImpact.adjustmentCount }} future payback(s) ({{ deletionImpact.months.join(', ') }}).
-                Deleting it cancels them.
-            </p>
-
-            <button
-                v-if="currentSalary === null && salarySetting"
-                type="button"
-                class="mt-4 w-full rounded-lg bg-emerald-400 px-4 py-3 text-sm font-semibold text-slate-950"
-                @click="autoAllocate"
-            >
-                ⚡ Auto-Allocate {{ selectedMonth }} with Default Salary ({{ formatRM(salarySetting.default_net_amount_cents) }})
-            </button>
-
-            <div v-if="currentSalary" class="mt-5 grid gap-4">
-                <div class="flex flex-wrap gap-2 text-xs font-semibold">
-                    <span class="rounded-full border border-slate-700 px-3 py-1 text-slate-200">
-                        Base Salary: {{ formatRM(currentSalary.base_salary_cents) }}
-                    </span>
-                    <span class="rounded-full border border-slate-700 px-3 py-1 text-slate-200">
-                        + Additional Income: {{ formatRM(currentSalary.additional_income_cents) }}
-                    </span>
-                    <span class="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-emerald-100">
-                        = Total Distributable Net: {{ formatRM(currentSalary.net_amount_cents) }}
-                    </span>
-                </div>
-
-                <form class="grid gap-3 md:grid-cols-[2fr_1fr_1fr_auto]" @submit.prevent="submitAdditionalIncome">
-                    <label class="text-xs tracking-wide text-slate-400 uppercase">
-                        Additional income
-                        <input
-                            v-model="additionalForm.description"
-                            type="text"
-                            maxlength="255"
-                            required
-                            placeholder="Side Gig / Bonus"
-                            class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                        />
-                    </label>
-                    <label class="text-xs tracking-wide text-slate-400 uppercase">
-                        Amount (RM)
-                        <input
-                            v-model="additionalAmountRm"
-                            type="number"
-                            min="0.01"
-                            step="0.01"
-                            required
-                            class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                        />
-                    </label>
-                    <label class="text-xs tracking-wide text-slate-400 uppercase">
-                        Date
-                        <input
-                            v-model="additionalForm.received_date"
-                            type="date"
-                            required
-                            class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                        />
-                    </label>
-                    <button
-                        type="submit"
-                        class="self-end rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
-                        :disabled="additionalForm.processing"
-                    >
-                        Add income
-                    </button>
-                </form>
-                <p v-if="additionalForm.errors.amount_cents" class="text-sm text-rose-300">{{ additionalForm.errors.amount_cents }}</p>
-                <p v-if="additionalForm.errors.description" class="text-sm text-rose-300">{{ additionalForm.errors.description }}</p>
-
-                <ul class="grid gap-2">
-                    <li v-if="(currentSalary.additional_incomes ?? []).length === 0" class="text-sm text-slate-500">
-                        No additional income this month.
-                    </li>
-                    <li
-                        v-for="income in currentSalary.additional_incomes ?? []"
-                        :key="income.id"
-                        class="flex items-center justify-between gap-3 rounded-xl border border-slate-800 px-3 py-2 text-sm"
-                    >
-                        <span>
-                            <span class="block text-white">{{ income.description }}</span>
-                            <span class="text-xs text-slate-500">{{ displayDate(income.received_date) }}</span>
-                        </span>
-                        <span class="flex items-center gap-3">
-                            <span>{{ formatRM(income.amount_cents) }}</span>
-                            <button
-                                type="button"
-                                class="rounded-md border border-rose-500/40 px-2 py-1 text-xs font-semibold text-rose-300"
-                                @click="deleteAdditionalIncome(income.id)"
-                            >
-                                ×
-                            </button>
-                        </span>
-                    </li>
-                </ul>
-            </div>
-
-            <form class="mt-6 grid gap-3 border-t border-slate-800 pt-5 md:grid-cols-[1fr_8rem_2fr_auto]" @submit.prevent="submitSalarySetting">
-                <label class="text-xs tracking-wide text-slate-400 uppercase">
-                    Default repetitive net salary (RM)
-                    <input
-                        v-model="settingAmountRm"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                    />
-                </label>
-                <label class="text-xs tracking-wide text-slate-400 uppercase">
-                    Payday day
-                    <input
-                        v-model.number="settingForm.payday_day"
-                        type="number"
-                        min="1"
-                        max="28"
-                        required
-                        class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-                    />
-                </label>
-                <label class="text-xs tracking-wide text-slate-400 uppercase">
-                    Payday rule
-                    <input
-                        :value="weekendRuleLabel"
-                        type="text"
-                        readonly
-                        class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200"
-                    />
-                </label>
-                <button
-                    type="submit"
-                    class="self-end rounded-lg border border-slate-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-                    :disabled="settingForm.processing"
-                >
-                    Save payday rule
+                <button type="submit" class="el-btn-primary" :disabled="salaryForm.processing">
+                    {{ currentSalary ? 'Save & recalculate' : 'Allocate monthly salary' }}
                 </button>
             </form>
-            <p v-if="settingForm.errors.default_net_amount_cents" class="mt-2 text-sm text-rose-300">
-                {{ settingForm.errors.default_net_amount_cents }}
+            <div class="mt-2 grid gap-1 text-sm text-rose-400">
+                <p v-if="salaryForm.errors.net_amount_cents">{{ salaryForm.errors.net_amount_cents }}</p>
+                <p v-if="salaryForm.errors.month_year">{{ salaryForm.errors.month_year }}</p>
+            </div>
+
+            <p
+                v-if="currentSalary && deletionImpact.adjustmentCount > 0"
+                class="mt-3 flex gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-300 tabular-nums"
+            >
+                <LedgerIcon name="alert" :size="14" class="mt-px" />
+                This month scheduled {{ deletionImpact.adjustmentCount }} future payback(s) ({{ deletionImpact.months.join(', ') }}). Deleting it cancels them.
             </p>
-            <p v-if="settingForm.errors.payday_day" class="mt-2 text-sm text-rose-300">{{ settingForm.errors.payday_day }}</p>
-            <p class="mt-2 text-xs text-slate-500">
-                The payday rule calculates the exact weekday-adjusted payday for every month and powers the Overview countdown and daily spend allowance.
-            </p>
+
+            <button v-if="currentSalary === null && salarySetting" type="button" class="el-btn-secondary mt-4 w-full" @click="autoAllocate">
+                <LedgerIcon name="bolt" :size="15" class="text-emerald-400" />
+                Auto-allocate {{ formatMonthLabel(selectedMonth) }} with default salary ({{ formatRM(salarySetting.default_net_amount_cents) }})
+            </button>
         </section>
+
+        <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            <section class="el-card p-5 sm:p-6 lg:col-span-7">
+                <h2 class="el-heading">Additional income</h2>
+                <p class="el-subtle mt-1">Bonuses and side income expand this month's split.</p>
+
+                <p v-if="currentSalary === null" class="mt-6 rounded-xl border border-dashed border-white/[0.09] px-4 py-6 text-center text-sm text-zinc-500">
+                    Allocate {{ formatMonthLabel(selectedMonth) }} first to add extra income.
+                </p>
+
+                <template v-else>
+                    <form class="mt-5 grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_1fr_auto] xl:grid-cols-[1.6fr_1fr_1fr_auto]" @submit.prevent="submitAdditionalIncome">
+                        <label class="el-label sm:col-span-3 xl:col-span-1">
+                            Source
+                            <input
+                                v-model="additionalForm.description"
+                                type="text"
+                                maxlength="255"
+                                required
+                                placeholder="Side gig / bonus"
+                                class="el-input"
+                            />
+                        </label>
+                        <label class="el-label">
+                            Amount
+                            <span class="relative block">
+                                <span class="pointer-events-none absolute inset-y-0 left-3 top-1.5 flex items-center text-sm text-zinc-500">RM</span>
+                                <input v-model="additionalAmountRm" type="number" min="0.01" step="0.01" required placeholder="0.00" class="el-input pl-11" />
+                            </span>
+                        </label>
+                        <label class="el-label">
+                            Date
+                            <input v-model="additionalForm.received_date" type="date" required class="el-input [color-scheme:dark]" />
+                        </label>
+                        <button type="submit" class="el-btn-secondary" :disabled="additionalForm.processing">
+                            <LedgerIcon name="plus" :size="14" />
+                            Add income
+                        </button>
+                    </form>
+                    <div class="mt-2 grid gap-1 text-sm text-rose-400">
+                        <p v-if="additionalForm.errors.amount_cents">{{ additionalForm.errors.amount_cents }}</p>
+                        <p v-if="additionalForm.errors.description">{{ additionalForm.errors.description }}</p>
+                    </div>
+
+                    <p v-if="(currentSalary.additional_incomes ?? []).length === 0" class="mt-5 text-sm text-zinc-500">No additional income this month.</p>
+                    <ul v-else class="mt-5 divide-y divide-white/[0.05] rounded-xl border border-white/[0.07]">
+                        <li
+                            v-for="income in currentSalary.additional_incomes ?? []"
+                            :key="income.id"
+                            class="flex items-center justify-between gap-3 px-4 py-3"
+                        >
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium text-zinc-100">{{ income.description }}</p>
+                                <p class="mt-0.5 text-xs text-zinc-500 tabular-nums">{{ formatDayMonth(income.received_date) }}</p>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <span class="text-sm font-semibold text-emerald-400 tabular-nums">+ {{ formatRM(income.amount_cents) }}</span>
+                                <button
+                                    type="button"
+                                    class="el-btn-ghost-danger w-8 px-0 text-zinc-600"
+                                    :aria-label="`Remove ${income.description}`"
+                                    title="Remove income"
+                                    @click="deleteAdditionalIncome(income.id)"
+                                >
+                                    <LedgerIcon name="trash" :size="14" />
+                                </button>
+                            </div>
+                        </li>
+                    </ul>
+                </template>
+            </section>
+
+            <form class="el-card p-5 sm:p-6 lg:col-span-5" @submit.prevent="submitSalarySetting">
+                <h2 class="el-heading">Payday schedule</h2>
+                <p class="el-subtle mt-1">Sets the weekday-adjusted payday that powers the countdown and daily allowance.</p>
+
+                <div class="mt-5 grid gap-4">
+                    <label class="el-label">
+                        Default repetitive net salary
+                        <span class="relative block">
+                            <span class="pointer-events-none absolute inset-y-0 left-3 top-1.5 flex items-center text-sm text-zinc-500">RM</span>
+                            <input v-model="settingAmountRm" type="number" min="0.01" step="0.01" required placeholder="0.00" class="el-input pl-11" />
+                        </span>
+                    </label>
+                    <label class="el-label">
+                        Payday day
+                        <input v-model.number="settingForm.payday_day" type="number" min="1" max="28" required class="el-input" />
+                    </label>
+                    <div>
+                        <p class="el-label">Weekend rule</p>
+                        <p class="el-recessed mt-1.5 flex h-10 items-center gap-2 px-3 text-sm text-zinc-300 tabular-nums">
+                            <LedgerIcon name="calendar" :size="14" class="text-zinc-500" />
+                            {{ weekendRuleLabel }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-3 grid gap-1 text-sm text-rose-400">
+                    <p v-if="settingForm.errors.default_net_amount_cents">{{ settingForm.errors.default_net_amount_cents }}</p>
+                    <p v-if="settingForm.errors.payday_day">{{ settingForm.errors.payday_day }}</p>
+                </div>
+
+                <button type="submit" class="el-btn-secondary mt-3 w-full" :disabled="settingForm.processing">Save payday rule</button>
+            </form>
+        </div>
     </div>
 </template>
